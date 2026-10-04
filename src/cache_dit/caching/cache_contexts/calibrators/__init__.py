@@ -2,6 +2,7 @@ from .base import CalibratorBase
 from .taylorseer import TaylorSeerCalibrator
 from .foca import FoCaCalibrator
 from .dmd import DMDCalibrator
+from .svd_cache import SVDCacheCalibrator
 
 import dataclasses
 from typing import Any, Dict
@@ -261,6 +262,36 @@ class FoCaCalibratorConfig(CalibratorConfig):
     return {}
 
 
+@dataclasses.dataclass
+class SVDCacheCalibratorConfig(CalibratorConfig):
+  """Config for the subspace-aware SVD-Cache forecaster."""
+
+  enable_calibrator: bool = True
+  enable_encoder_calibrator: bool = True
+  calibrator_type: str = "svd_cache"
+  calibrator_cache_type: str = "hidden_states"
+  beta: float = 0.9
+  energy_threshold: float = 0.9
+  rank: int | None = None
+  eps: float = 1e-6
+
+  def strify(self, **kwargs) -> str:
+    if kwargs.get("details", False):
+      return f"SVDCache(beta={self.beta}, tau={self.energy_threshold}, rank={self.rank})"
+    rank = f"K{self.rank}" if self.rank is not None else "KA"
+    return f"SVD{rank}B{self.beta:g}T{self.energy_threshold:g}"
+
+  def to_kwargs(self) -> Dict:
+    kwargs = self.calibrator_kwargs.copy()
+    kwargs.update(
+      beta=self.beta,
+      energy_threshold=self.energy_threshold,
+      rank=self.rank,
+      eps=self.eps,
+    )
+    return kwargs
+
+
 class Calibrator:
   """Factory that instantiates supported calibrator implementations."""
 
@@ -268,6 +299,8 @@ class Calibrator:
     "taylorseer",
     "dmd",
     "foca",
+    "svd_cache",
+    "svdcache",
   ]
 
   def __new__(
@@ -280,14 +313,17 @@ class Calibrator:
     :returns: The concrete calibrator implementation.
     """
 
-    assert (calibrator_config.calibrator_type in cls._supported_calibrators
+    calibrator_type = str(calibrator_config.calibrator_type).lower()
+    assert (calibrator_type in cls._supported_calibrators
             ), f"Calibrator {calibrator_config.calibrator_type} is not supported now!"
 
-    if calibrator_config.calibrator_type.lower() == "taylorseer":
+    if calibrator_type == "taylorseer":
       return TaylorSeerCalibrator(**calibrator_config.to_kwargs())
-    elif calibrator_config.calibrator_type.lower() == "dmd":
+    elif calibrator_type == "dmd":
       return DMDCalibrator(**calibrator_config.to_kwargs())
-    elif calibrator_config.calibrator_type.lower() == "foca":
+    elif calibrator_type == "foca":
       return FoCaCalibrator(**calibrator_config.to_kwargs())
+    elif calibrator_type in ("svd_cache", "svdcache"):
+      return SVDCacheCalibrator(**calibrator_config.to_kwargs())
     else:
       raise ValueError(f"Calibrator {calibrator_config.calibrator_type} is not supported now!")

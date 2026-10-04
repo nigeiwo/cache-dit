@@ -326,6 +326,19 @@ def _enable_cache_impl(
       taylorseer_order=kwargs.get("taylorseer_order", 1),
     )
 
+  if cache_config is not None and kwargs.get("enable_svd_cache", None) is not None:
+    from .cache_contexts.calibrators import SVDCacheCalibratorConfig
+
+    calibrator_config = SVDCacheCalibratorConfig(
+      enable_calibrator=kwargs.get("enable_svd_cache"),
+      enable_encoder_calibrator=kwargs.get("enable_encoder_svd_cache", True),
+      calibrator_cache_type=kwargs.get("svd_cache_type", "hidden_states"),
+      beta=kwargs.get("svd_cache_beta", 0.9),
+      energy_threshold=kwargs.get("svd_cache_energy_threshold", 0.9),
+      rank=kwargs.get("svd_cache_rank", None),
+      eps=kwargs.get("svd_cache_eps", 1e-6),
+    )
+
   if calibrator_config is not None:
     context_kwargs["calibrator_config"] = calibrator_config
 

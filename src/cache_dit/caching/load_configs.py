@@ -5,6 +5,7 @@ from .cache_contexts import (
   DBCacheConfig,
   TaylorSeerCalibratorConfig,
   DMDCalibratorConfig,
+  SVDCacheCalibratorConfig,
   FoCaCalibratorConfig,
   DBPruneConfig,
   CalibratorConfig,
@@ -40,8 +41,9 @@ def load_cache_options_from_dict(cache_kwargs: dict, reset: bool = False) -> dic
     enable_taylorseer = kwargs.get("enable_taylorseer", False)
     enable_dmd = kwargs.get("enable_dmd", False)
     enable_foca = kwargs.get("enable_foca", False)
-    if sum([enable_taylorseer, enable_dmd, enable_foca]) > 1:
-      raise ValueError("`enable_taylorseer`, `enable_dmd`, and `enable_foca` are mutually "
+    enable_svd_cache = kwargs.get("enable_svd_cache", False)
+    if sum([enable_taylorseer, enable_dmd, enable_foca, enable_svd_cache]) > 1:
+      raise ValueError("`enable_taylorseer`, `enable_dmd`, `enable_foca`, and `enable_svd_cache` are mutually "
                        "exclusive. Please set only one of them to true.")
 
     if enable_taylorseer:
@@ -84,6 +86,22 @@ def load_cache_options_from_dict(cache_kwargs: dict, reset: bool = False) -> dic
         enable_encoder_calibrator=kwargs.get("enable_encoder_foca", False),
         calibrator_cache_type=kwargs.get("calibrator_cache_type", "residual"),
       ))
+    elif enable_svd_cache:
+      svd_kwargs = dict(
+        enable_calibrator=True,
+        enable_encoder_calibrator=kwargs.get("enable_encoder_svd_cache", True),
+        calibrator_cache_type=kwargs.get("svd_cache_type", "hidden_states"),
+        calibrator_kwargs={},
+        beta=kwargs.get("svd_cache_beta", 0.9),
+        energy_threshold=kwargs.get("svd_cache_energy_threshold", 0.9),
+        rank=kwargs.get("svd_cache_rank", None),
+        eps=kwargs.get("svd_cache_eps", 1e-6),
+      )
+      cache_context_kwargs["calibrator_config"] = (
+        SVDCacheCalibratorConfig(**svd_kwargs) if not reset else SVDCacheCalibratorConfig().reset(
+          **svd_kwargs
+        )
+      )
 
     if "cache_type" not in kwargs:
       # Assume DBCache if cache_type is not specified

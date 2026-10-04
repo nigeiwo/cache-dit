@@ -45,6 +45,8 @@ from .caching import CalibratorConfig
 from .caching import TaylorSeerCalibratorConfig
 from .caching import FoCaCalibratorConfig
 from .caching import DMDCalibratorConfig
+from .caching import SVDCacheCalibratorConfig
+from .caching import SVDCacheCalibrator
 from .caching import supported_pipelines
 from .caching import get_adapter
 from .caching import BlockAdapterRegister

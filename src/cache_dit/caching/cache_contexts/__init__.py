@@ -5,6 +5,7 @@ from .calibrators import (
   TaylorSeerCalibratorConfig,
   FoCaCalibratorConfig,
   DMDCalibratorConfig,
+  SVDCacheCalibratorConfig,
 )
 from .cache_config import (
   BasicCacheConfig,

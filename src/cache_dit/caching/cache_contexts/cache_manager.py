@@ -6,7 +6,7 @@ from typing import Dict, Optional, Tuple, Union, List
 import torch
 import torch.distributed as dist
 
-from .calibrators import CalibratorBase
+from .calibrators import CalibratorBase, SVDCacheCalibrator
 from .cache_context import CachedContext
 from ...logger import init_logger
 
@@ -220,6 +220,7 @@ class CachedContextManager:
     """
 
     if isinstance(cached_context, CachedContext):
+      old_context = cached_context
       old_context_name = cached_context.name
       if cached_context.name in self._cached_context_manager:
         cached_context.clear_buffers()
@@ -229,13 +230,37 @@ class CachedContextManager:
       _context = self.new_context(*args, **kwargs)
     else:
       old_context_name = cached_context
+      old_context = self._cached_context_manager.get(cached_context)
       if cached_context in self._cached_context_manager:
         self._cached_context_manager[cached_context].clear_buffers()
         del self._cached_context_manager[cached_context]
       # force use old_context name
       kwargs["name"] = old_context_name
       _context = self.new_context(*args, **kwargs)
+    if old_context is not None:
+      self._copy_svd_reference_bases(old_context, _context)
     return _context
+
+  @staticmethod
+  def _copy_svd_reference_bases(source: CachedContext, target: CachedContext):
+    """Carry one-time SVD bases across per-request context refreshes."""
+    for attribute in (
+        "calibrator",
+        "encoder_calibrator",
+        "cfg_calibrator",
+        "cfg_encoder_calibrator",
+    ):
+      source_calibrator = getattr(source, attribute, None)
+      target_calibrator = getattr(target, attribute, None)
+      if not (isinstance(source_calibrator, SVDCacheCalibrator)
+              and isinstance(target_calibrator, SVDCacheCalibrator)):
+        continue
+      for name, state in source_calibrator.states.items():
+        if state.basis is None or state.singular_values is None:
+          continue
+        target_calibrator.set_basis(state.basis, state.singular_values, name=name)
+        target_state = target_calibrator.states[name]
+        target_state.energy_ratio = state.energy_ratio
 
   def remove_context(self, cached_context: CachedContext | str):
     if isinstance(cached_context, CachedContext):

@@ -22,6 +22,8 @@ from .cache_contexts import CalibratorConfig
 from .cache_contexts import TaylorSeerCalibratorConfig
 from .cache_contexts import FoCaCalibratorConfig
 from .cache_contexts import DMDCalibratorConfig
+from .cache_contexts import SVDCacheCalibratorConfig
+from .cache_contexts.calibrators import SVDCacheCalibrator
 
 from .cache_blocks import CachedBlocks
 from .cache_blocks import PrunedBlocks
