@@ -33,6 +33,7 @@ user-invocable: true
 4. `--quantize-config` **本身就是量化开关**：第一个裸项是 transformer 类型，`text:<type>` 选择主 text encoder；不传类型时默认 `float8_per_row`。VAE 不可量化。
 5. `--calibrator-config` **依赖** `--cache-config`；没有 cache 会直接报错。
 6. `--parallel-config` 的轴度数是真实度数：`ulysses × ring × tp` 的乘积必须等于进程数。度数为 1 的轴不建组；只写 `vae=true` / `text=true` / `controlnet=true` / `ulysses_anything=true` 而不带一个 >1 的轴，是 **silent no-op**。
+   通过 torchrun 启用 `--cfg-parallel-size 2` 时，进程数再乘以 CFG 度数。详见 [CFG Parallel](../../../docs/user_guide/CFG_PARALLEL.md)。
 7. `--quant-communicate-config` 需要 `ulysses > 1`，否则报 `requires Ulysses parallelism`。
 8. `--svdq-config` 只能配 `svdq_*` 类型的 `quant_type`；`lora_layout=row_major` 必须同时给 `runtime_kernel=cute`。
 9. 进度条只在 **stdout/stderr 都是真实终端且 rank 0** 时显示；管道、日志文件和 notebook 输出不会再有逐行 `\r` 刷屏。

@@ -73,6 +73,8 @@ enable_cache(pipe, parallelism_config=...)
 
 `--parallel-config` 的度数就是各轴的真实度数（`ulysses` / `ring` / `tp`，默认 1，乘积必须等于进程数），没有旧的 `--parallel` 类型折算表；任意组合如 `ulysses=2,ring=2`、`tp=2,ulysses=2` 都直接给。
 
+两路 CFG 使用 `--cfg-parallel-size 2` 和 torchrun。进程数为 CFG × Ring × Ulysses × TP。各 CFG 分支使用独立的模型并行组和缓存统计，详见 [CFG Parallel](../../../docs/user_guide/CFG_PARALLEL.md)。
+
 没有 torchrun 时，CLI 要求度数乘积等于可见设备数。CUDA 用 `CUDA_VISIBLE_DEVICES` 选卡，`--launcher auto` 优先用 Ray。Ascend 用 `ASCEND_RT_VISIBLE_DEVICES` 选卡，`auto` 和 `local` 都启动本地子进程。进程已设定 `WORLD_SIZE` 时跳过自启动。详见[昇腾多卡推理](../../../docs/user_guide/ASCEND_NPU.md#distributed-inference)。
 
 `--parallel-config text=true` / `--parallel-config vae=true` / `--parallel-config controlnet=true` **单独用是 no-op**：它们只在 `--parallel-config` 带度数键（`ulysses` / `ring` / `tp`）时被装进 `extra_parallel_modules`。

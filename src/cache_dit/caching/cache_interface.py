@@ -1,4 +1,5 @@
 import copy
+import dataclasses
 import torch
 from typing import Any, Tuple, List, Union, Optional
 from diffusers import DiffusionPipeline, ModelMixin
@@ -22,6 +23,11 @@ from ..attention import set_attn_backend
 from ..attention import AttnBackendSelector
 
 logger = init_logger(__name__)
+
+
+def _validate_cfg_cache_config(cache_config: DBCacheConfig) -> None:
+  if cache_config.enable_seacache or cache_config.enable_softcache:
+    raise ValueError("CFG parallelism supports DBCache without SeaCache or SoftCache.")
 
 
 def check_min_bn_blocks(
@@ -340,6 +346,40 @@ def _enable_cache_impl(
     >>> output = pipe(...)
     >>> stats = cache_dit.summary(pipe)
   """
+  cfg_parallel = isinstance(parallelism_config,
+                            ParallelismConfig) and parallelism_config.cfg_enabled()
+  existing_pipe = resolve_pipe(pipe_or_adapter)
+  if parallelism_config is not None:
+    candidates = ([pipe_or_adapter] if isinstance(pipe_or_adapter, torch.nn.Module) else
+                  [getattr(existing_pipe, name, None) for name in ("transformer", "transformer_2")])
+    for transformer in candidates:
+      if (getattr(transformer, "_cache_dit_preserve_model_parallel", False)
+          and getattr(transformer, "_parallelism_config", None) is not parallelism_config):
+        raise ValueError(
+          "This pipeline retains CP/TP parameters and hooks. Reuse its original ParallelismConfig or reload the pipeline."
+        )
+  if cfg_parallel:
+    from ..distributed.cfg_parallel import validate_cfg_parallel_pipeline
+
+    # Validate before cache hooks or caller-owned configuration are changed.
+    cfg_pipe = existing_pipe
+    validate_cfg_parallel_pipeline(cfg_pipe, parallelism_config)
+    parallelism_config._maybe_init_cfg_meshes()
+    if cache_config is not None:
+      _validate_cfg_cache_config(cache_config)
+      cache_config = dataclasses.replace(cache_config)
+    modifiers = params_modifiers
+    if modifiers is None and isinstance(pipe_or_adapter, BlockAdapter):
+      modifiers = pipe_or_adapter.params_modifiers
+    if modifiers is not None:
+      for modifier in BlockAdapter.flatten(modifiers):
+        modifier_cache = modifier._context_kwargs.get("cache_config")
+        if modifier_cache is not None:
+          _validate_cfg_cache_config(modifier_cache)
+        if modifier_cache is not None and modifier_cache.enable_separate_cfg is True:
+          raise ValueError("CFG-parallel cache modifiers must not enable separate-CFG "
+                           "forward counting; each rank executes one branch per step.")
+
   # Precheck for compatibility of different configurations
   auto = kwargs.pop("auto", False)
   probe_fake = kwargs.pop("probe_fake", True)
@@ -398,6 +438,10 @@ def _enable_cache_impl(
       cache_config = DBCacheConfig(**deprecated_kwargs)
 
   if cache_config is not None:
+    if cfg_parallel:
+      # A CFG rank executes only one branch per denoising step. Keep the
+      # caller's config unchanged, including deprecated override handling.
+      cache_config = dataclasses.replace(cache_config, enable_separate_cfg=False)
     context_kwargs["cache_config"] = cache_config
 
   # `auto` only means something together with a cache config: the probe discovers the block stacks
@@ -514,7 +558,7 @@ def _enable_cache_impl(
                    f"{pipe_or_adapter.__class__.__name__}.")
 
   # Auto-select attention backend when none specified
-  if attention_backend is None and parallelism_config is None:
+  if attention_backend is None and (parallelism_config is None or cfg_parallel):
     # `_detect_device` reads `.device` / `.parameters()` off whatever it gets, and an adapter has
     # neither, so an NPU run would fall back to CPU and pick the wrong backend. Hand it the pipeline
     # (or the bare transformer) instead -- this covers a caller-supplied `BlockAdapter` too.
@@ -584,19 +628,32 @@ def _enable_cache_impl(
     assert isinstance(parallelism_config,
                       ParallelismConfig), "parallelism_config should be of type ParallelismConfig."
 
-    # Prefer custom has_controlnet flag from users if provided, otherwise,
-    # we will automatically check whether the pipeline has controlnet.
-    if not parallelism_config._has_controlnet:
-      # This flag is used to decide whether to use the special parallelism
-      # plan due to the addition of ControlNet, e.g., Z-Image-ControlNet.
-      parallelism_config._has_controlnet = check_controlnet(pipe)
+    if cfg_parallel:
+      from ..distributed.cfg_parallel import enable_cfg_parallel
 
-    # Parse extra parallel modules from names to actual modules
-    extra_parallel_modules = parallelism_config.extra_parallel_modules
-    if extra_parallel_modules is not None and pipe is not None:
-      extra_parallel_modules = parse_extra_modules(pipe, extra_parallel_modules)
+      parallelism_config._maybe_init_cfg_meshes()
+      # Install model parallelism before the CFG adapter captures forward.
+      # Each planner receives a subgroup bound to this conditioning branch.
+      if parallelism_config.cp_enabled() or parallelism_config.tp_enabled():
+        transformers = _enable_parallelism(transformers, parallelism_config, None, _pipeline_cfg=True)
+      if parallelism_config.attention_backend is not None:
+        set_attn_backend(pipe, parallelism_config.attention_backend)
+      # CFG is a pipeline-level batch split, not a transformer CP/TP plan.
+      enable_cfg_parallel(pipe, parallelism_config)
+    else:
+      # Prefer custom has_controlnet flag from users if provided, otherwise,
+      # we will automatically check whether the pipeline has controlnet.
+      if not parallelism_config._has_controlnet:
+        # This flag is used to decide whether to use the special parallelism
+        # plan due to the addition of ControlNet, e.g., Z-Image-ControlNet.
+        parallelism_config._has_controlnet = check_controlnet(pipe)
 
-    transformers = _enable_parallelism(transformers, parallelism_config, extra_parallel_modules)
+      # Parse extra parallel modules from names to actual modules
+      extra_parallel_modules = parallelism_config.extra_parallel_modules
+      if extra_parallel_modules is not None and pipe is not None:
+        extra_parallel_modules = parse_extra_modules(pipe, extra_parallel_modules)
+
+      transformers = _enable_parallelism(transformers, parallelism_config, extra_parallel_modules)
 
     # A parallelism planner may require a minimum number of tail blocks. A context-parallel plan
     # that gathers a module output on the last block (Kandinsky 6.0) needs `Bn_compute_blocks >= 1`,
@@ -731,6 +788,13 @@ def disable_cache(
   """
 
   cls_name = pipe_or_adapter.__class__.__name__
+  pipe = resolve_pipe(pipe_or_adapter)
+  if pipe is not None and getattr(pipe, "_cache_dit_cfg_parallel_handle", None) is not None:
+    from ..distributed.cfg_parallel import disable_cfg_parallel
+
+    # Restore the CFG forward/class wrappers before the cache wrappers they
+    # delegate to. Reversing this order can reinstall a stale cached forward.
+    disable_cfg_parallel(pipe)
   CachedAdapter.maybe_release_hooks(pipe_or_adapter)
   # A deferred `AutoBlockAdapter` owns `pipe.__class__.__call__` without recording an
   # `_original_call`, so the release above cannot see it. Run after, not before: once the probe has
