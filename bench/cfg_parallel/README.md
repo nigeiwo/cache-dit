@@ -264,7 +264,7 @@ silently treating the discovered subset as complete. The demonstration commands
 above cover only individual cases and will not satisfy the full matrix check.
 
 The metric tool measures paired numerical fidelity without resizing outputs.
-It reports latent error/cosine statistics and decoded-image or per-frame
+It reports latent error statistics and decoded-image or per-frame
 PSNR/SSIM when available. SSIM requires scikit-image; `--ssim required` makes
 absence an error. No LPIPS, CLIP or ImageReward model is downloaded. These metrics
 do not establish prompt adherence, perceptual quality, temporal consistency or
@@ -277,10 +277,12 @@ CPU-only recorder and CLI regressions need no model packages:
 python -m unittest discover -s bench/cfg_parallel -p test_bench_cfg_models.py -v
 ```
 
-All three public tool test files can be run together with NumPy and pytest:
+All four public tool test files can be run together with NumPy, Pillow and pytest.
+The cosine regressions additionally use Torch on CPU and skip when it is absent:
 
 ```bash
 python -m pytest bench/cfg_parallel/test_bench_cfg_models.py \
   bench/cfg_parallel/test_aggregate_cfg_benchmarks.py \
-  bench/cfg_parallel/test_metrics_cfg_outputs.py -q
+  bench/cfg_parallel/test_metrics_cfg_outputs.py \
+  bench/cfg_parallel/test_compare_latent_cosine.py -q
 ```

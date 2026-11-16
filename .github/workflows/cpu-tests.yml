@@ -155,7 +155,7 @@ jobs:
           python -m pytest tests/parallelism/test_cfg_parallel.py tests/parallelism/test_cfg_parallel_models.py tests/parallelism/test_cfg_parallel_hybrid.py tests/parallelism/test_cfg_parallel_compat.py tests/parallelism/test_zimage_cfg_numerics.py -v --junitxml=cfg-cpu-results.xml
       - name: Check CFG benchmark metrics and result pairing
         run: |
-          python -m pytest bench/cfg_parallel/test_metrics_cfg_outputs.py bench/cfg_parallel/test_aggregate_cfg_benchmarks.py bench/cfg_parallel/test_bench_cfg_models.py -q
+          python -m pytest bench/cfg_parallel/test_metrics_cfg_outputs.py bench/cfg_parallel/test_aggregate_cfg_benchmarks.py bench/cfg_parallel/test_bench_cfg_models.py bench/cfg_parallel/test_compare_latent_cosine.py -q
       - name: Upload CFG CPU test results
         if: always()
         uses: actions/upload-artifact@v4

@@ -697,26 +697,24 @@ def compare_latent(latent, reference_dir, seed, case_fingerprint, args, torch):
     raise ValueError(f"Reference latent shape {tuple(target.shape)} != {tuple(latent.shape)}")
   x, y = latent.float(), target.float()
   delta = x - y
-  norm_x, norm_y = x.norm(), y.norm()
+  norm_y = y.norm()
+  cosine_x = latent.detach().to(device="cpu", dtype=torch.float64).reshape(-1)
+  cosine_y = target.detach().to(device="cpu", dtype=torch.float64).reshape(-1)
+  cosine_norm_x, cosine_norm_y = cosine_x.norm(), cosine_y.norm()
+  cosine = None
+  if cosine_norm_x > 0 and cosine_norm_y > 0:
+    cosine = ((cosine_x @ cosine_y) / (cosine_norm_x * cosine_norm_y)).clamp(-1, 1).item()
   close = torch.allclose(x, y, atol=args.atol, rtol=args.rtol)
   result = {
-    "status":
-    "compared",
-    "reference":
-    str(path),
-    "allclose":
-    close,
-    "atol":
-    args.atol,
-    "rtol":
-    args.rtol,
-    "max_abs":
-    delta.abs().max().item(),
-    "rmse":
-    delta.square().mean().sqrt().item(),
+    "status": "compared",
+    "reference": str(path),
+    "allclose": close,
+    "atol": args.atol,
+    "rtol": args.rtol,
+    "max_abs": delta.abs().max().item(),
+    "rmse": delta.square().mean().sqrt().item(),
     "relative_l2": (delta.norm() / norm_y.clamp_min(1e-12)).item(),
-    "cosine": ((x.reshape(-1) @ y.reshape(-1)) /
-               (norm_x * norm_y)).item() if norm_x > 0 and norm_y > 0 else None
+    "cosine": cosine
   }
   if args.require_close and not close:
     raise AssertionError(f"Reference latent outside tolerances: {result}")
