@@ -18,6 +18,10 @@ python -m pip install -e '.[parallelism]' accelerate numpy pillow sentencepiece 
 BENCH=bench/cfg_parallel/bench_cfg_models.py
 ```
 
+For playable Wan MP4 exports, also install `imageio imageio-ffmpeg`. Raw float
+frames and first/last PNGs are saved even if the optional MP4 encoder is missing;
+the report then records the export error explicitly.
+
 Install a compatible CUDA build of PyTorch first; use 2.10 or newer for this
 recipe. CFG combined with SP enforces this minimum for nested DeviceMesh groups.
 The branch's CI matrix uses Diffusers 0.40/0.41 and
