@@ -1,5 +1,7 @@
 # Full-model CFG benchmarks
 
+[December rerun results](RESULTS.md) cover all four full checkpoints.
+
 This directory measures real Diffusers checkpoints with the original pipeline,
 scheduler and VAE decode. It supports Z-Image, Qwen-Image, Qwen-Image-Edit and
 Wan image-to-video. Tiny randomly initialized correctness tests live under
