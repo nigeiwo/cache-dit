@@ -394,7 +394,7 @@ def _exercise_cached(kind, device, parallel_kwargs=None, reduce_guard=None):
         siblings = [value for branch_rank, value in stats if branch_rank == cfg_rank]
         assert all(value == siblings[0] for value in siblings)
         for _, model in trace.models:
-          assert model._context_manager._cfg_parallel_group is config._flat_mesh.get_group()
+          assert model._parallelism_config is config
         layout = _parallel_layout(pipe)
         cache_dit.disable_cache(pipe)
         different = cache_dit.ParallelismConfig(cfg_size=2, **parallel_kwargs)
