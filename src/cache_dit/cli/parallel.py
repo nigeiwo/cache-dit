@@ -25,14 +25,22 @@ def _validate_cfg_parallel_args(args, parallelism_config=None, extra_parallel_mo
   if cfg_size == 2:
     if getattr(args, "executor", None) == "ray" or getattr(args, "launcher", None) == "ray":
       raise ValueError("CFG parallelism requires torchrun and does not support Ray.")
-    if any(getattr(args, name, False) for name in (
-        "compile", "cuda_graph", "compile_text_encoder", "compile_controlnet", "compile_vae",
-        "svdq_few_shot_compile",
-    )):
+    if any(
+        getattr(args, name, False) for name in (
+          "compile",
+          "cuda_graph",
+          "compile_text_encoder",
+          "compile_controlnet",
+          "compile_vae",
+          "svdq_few_shot_compile",
+        )):
       raise ValueError("CFG parallelism requires eager execution; disable --compile-config.")
-    if extra_parallel_modules or any(getattr(args, name, False) for name in (
-        "parallel_text_encoder", "parallel_vae", "parallel_controlnet",
-    )):
+    if extra_parallel_modules or any(
+        getattr(args, name, False) for name in (
+          "parallel_text_encoder",
+          "parallel_vae",
+          "parallel_controlnet",
+        )):
       raise ValueError("CFG parallelism cannot parallelize extra pipeline components.")
   return cfg_size
 
@@ -165,8 +173,10 @@ def maybe_init_distributed(args=None):
     if getattr(args, "parallel_type", None) is not None or cfg_size == 2:
       if cfg_size == 2:
         degrees = getattr(args, "parallel_degrees", {})
-        expected = cfg_size * degrees.get("ulysses", 1) * degrees.get("ring", 1) * degrees.get("tp", 1)
-        world = dist.get_world_size() if dist.is_initialized() else int(os.environ.get("WORLD_SIZE", "1"))
+        expected = cfg_size * degrees.get("ulysses", 1) * degrees.get("ring", 1) * degrees.get(
+          "tp", 1)
+        world = dist.get_world_size() if dist.is_initialized() else int(
+          os.environ.get("WORLD_SIZE", "1"))
         if world != expected:
           raise ValueError(f"WORLD_SIZE={world} must equal the CFG/CP/TP product {expected}.")
       if not dist.is_initialized():

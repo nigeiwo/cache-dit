@@ -206,7 +206,7 @@ def get_args(parse: bool = True, ) -> argparse.ArgumentParser | argparse.Namespa
     choices=[1, 2],
     default=1,
     help="Run two classifier-free guidance branches with torchrun. Combine with explicit "
-         "model-parallel degrees in --parallel-config.",
+    "model-parallel degrees in --parallel-config.",
   )
   parser.add_argument(
     "--parallel-config",

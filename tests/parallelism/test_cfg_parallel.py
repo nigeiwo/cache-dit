@@ -356,7 +356,8 @@ def test_cfg_combined_cli_and_yaml(tmp_path, monkeypatch, mode):
   from cache_dit.caching import load_parallelism_config
 
   monkeypatch.setenv("WORLD_SIZE", "4")
-  args = get_args(parse=False).parse_args(["--cfg-parallel-size", "2", "--parallel-config", f"{mode}=2"])
+  args = get_args(parse=False).parse_args(
+    ["--cfg-parallel-size", "2", "--parallel-config", f"{mode}=2"])
   args = maybe_postprocess_args(args)
   assert _validate_cfg_parallel_args(args) == 2
   assert args.parallel_degrees[mode] == 2

@@ -635,7 +635,10 @@ def _enable_cache_impl(
       # Install model parallelism before the CFG adapter captures forward.
       # Each planner receives a subgroup bound to this conditioning branch.
       if parallelism_config.cp_enabled() or parallelism_config.tp_enabled():
-        transformers = _enable_parallelism(transformers, parallelism_config, None, _pipeline_cfg=True)
+        transformers = _enable_parallelism(transformers,
+                                           parallelism_config,
+                                           None,
+                                           _pipeline_cfg=True)
       if parallelism_config.attention_backend is not None:
         set_attn_backend(pipe, parallelism_config.attention_backend)
       # CFG is a pipeline-level batch split, not a transformer CP/TP plan.

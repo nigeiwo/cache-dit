@@ -314,7 +314,7 @@ def maybe_apply_optimization(
   **kwargs,
 ):
   cfg_size = _validate_cfg_parallel_args(args, kwargs.get("parallelism_config"),
-                                        kwargs.get("extra_parallel_modules"))
+                                         kwargs.get("extra_parallel_modules"))
   parallel_enabled = args.parallel_type is not None or cfg_size == 2
   if getattr(args, "executor", None) == "ray":
     return _maybe_apply_ray_optimization(args, pipe_or_adapter, **kwargs)
