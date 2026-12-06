@@ -2,6 +2,10 @@
 
 Upstream base: `6ea929285c7ad5fed53ac4345b794e4daf1b77a3`. Measured source: `755635fbd456d172654ab6b6608185d52a23f1d1`.
 
+See [the December 6 GPU smoke report](GPU_SMOKE_20261206.md) for the focused
+validation after rebasing onto upstream `ba3576d`. The table below covers
+the December 4 full-checkpoint matrix.
+
 The main matrix completed **24 jobs and 48 cache variants**, with 96 latent/pixel comparisons. Each family has three paired prompts and seeds, one warmup and two measured repeats per cache setting. The table uses the mean of the slowest rank per request on RTX 5090 GPUs, with Torch 2.11.0+cu128, Diffusers 0.41.0, Transformers 5.20.2 and Accelerate 1.15.0.
 
 Z-Image and Wan compare one GPU with two CFG GPUs. Qwen-Image and Edit compare TP2 on two GPUs with CFG2 × TP2 on four GPUs. Z uses 1024×1024 at 28 steps, Qwen 1024×1024 at 50 steps, Edit 512×512 at 50 steps, and Wan 832×480 at 30 steps with 17 frames. The Qwen, Edit and Wan runs precompute their native text/VL conditions outside the timer. Wan uses a directly loaded FP32 tiled VAE. All runs use BF16 transformer weights and native attention.
