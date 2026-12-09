@@ -96,7 +96,9 @@ def test_auto_probe_rejected_before_cfg_groups_or_hooks(spelling):
   with patch.object(config, "_maybe_init_cfg_meshes") as init_mesh, \
        patch("torch.distributed.new_group") as new_group:
     with pytest.raises(ValueError, match="auto=True block probing"):
-      enable_cache(target, cache_config=DBCacheConfig(), parallelism_config=config,
+      enable_cache(target,
+                   cache_config=DBCacheConfig(),
+                   parallelism_config=config,
                    auto=spelling == "keyword")
     init_mesh.assert_not_called()
     new_group.assert_not_called()

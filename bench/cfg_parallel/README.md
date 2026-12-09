@@ -1,6 +1,8 @@
 # Full-model CFG benchmarks
 
 [December rerun results](RESULTS.md) cover all four full checkpoints.
+The [December 9 upstream refresh](GPU_SMOKE_20261209.md) records the smaller
+regression run, paired full-image checks and an upstream auto-probe test caveat.
 
 This directory measures real Diffusers checkpoints with the original pipeline,
 scheduler and VAE decode. It supports Z-Image, Qwen-Image, Qwen-Image-Edit and
