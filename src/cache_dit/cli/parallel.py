@@ -23,6 +23,8 @@ def _validate_cfg_parallel_args(args, parallelism_config=None, extra_parallel_mo
     raise ValueError("--cfg-parallel-size 2 conflicts with the supplied parallelism_config.")
   cfg_size = max(cfg_size, configured_size)
   if cfg_size == 2:
+    if getattr(args, "auto", False):
+      raise ValueError("CFG parallelism does not currently support --auto block probing.")
     if getattr(args, "executor", None) == "ray" or getattr(args, "launcher", None) == "ray":
       raise ValueError("CFG parallelism requires torchrun and does not support Ray.")
     if any(

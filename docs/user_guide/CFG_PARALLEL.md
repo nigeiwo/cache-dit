@@ -35,6 +35,12 @@ The adapter has **two** CFG branches (`cfg_size=2`). This does not introduce DP,
 PP, EP, Ray-managed workers, parallel text encoders, or parallel VAEs. Keep eager
 execution: compilation and CUDA Graph capture have not been integrated.
 
+Use a registered or explicit block adapter. The deferred `auto=True` block probe
+is rejected before CFG groups or hooks are installed: both mechanisms replace
+the pipeline call wrapper, and their combined lifecycle has not been integrated.
+The upstream `tp_overlap` option is retained, but CFG with TP overlap has not been
+validated by the CFG regression suite; the tested TP cases use ordinary eager TP.
+
 ## Why sequential CFG needs an adapter
 
 Batched pipelines already call their transformer with `2B` inputs. Each CFG

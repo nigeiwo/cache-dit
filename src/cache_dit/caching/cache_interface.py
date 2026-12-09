@@ -361,6 +361,13 @@ def _enable_cache_impl(
   if cfg_parallel:
     from ..distributed.cfg_parallel import validate_cfg_parallel_pipeline
 
+    # Deferred probing replaces the pipeline call wrapper during the first inference.
+    # CFG also owns that wrapper and captures conditions before that forward runs.
+    if (kwargs.get("auto", False) or getattr(pipe_or_adapter, "auto", False)
+        or getattr(pipe_or_adapter, "_deferred_transformer", None) is not None):
+      raise ValueError("CFG parallelism does not currently support auto=True block probing; "
+                       "use a registered or explicit BlockAdapter.")
+
     # Validate before cache hooks or caller-owned configuration are changed.
     cfg_pipe = existing_pipe
     validate_cfg_parallel_pipeline(cfg_pipe, parallelism_config)

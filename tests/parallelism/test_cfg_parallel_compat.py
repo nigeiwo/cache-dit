@@ -79,3 +79,37 @@ def test_nested_cfg_cp_mesh_requires_supported_torch_before_mutation():
       validate_cfg_parallel_pipeline(pipe, config)
     new_group.assert_not_called()
   assert config._mesh is None
+
+
+@pytest.mark.parametrize("spelling", ["keyword", "legacy", "deferred"])
+def test_auto_probe_rejected_before_cfg_groups_or_hooks(spelling):
+  from cache_dit import AutoBlockAdapter, BlockAdapter, DBCacheConfig, ParallelismConfig, enable_cache
+
+  pipe = QwenImagePipeline(_MaskQwen())
+  forward = pipe.transformer.forward
+  config = ParallelismConfig(cfg_size=2)
+  target = pipe
+  if spelling == "legacy":
+    target = BlockAdapter(pipe=pipe, auto=True, skip_post_init=True)
+  elif spelling == "deferred":
+    target = AutoBlockAdapter(pipe=pipe)
+  with patch.object(config, "_maybe_init_cfg_meshes") as init_mesh, \
+       patch("torch.distributed.new_group") as new_group:
+    with pytest.raises(ValueError, match="auto=True block probing"):
+      enable_cache(target, cache_config=DBCacheConfig(), parallelism_config=config,
+                   auto=spelling == "keyword")
+    init_mesh.assert_not_called()
+    new_group.assert_not_called()
+  assert pipe.transformer.forward == forward
+  assert not hasattr(pipe, "_cache_dit_cfg_parallel_handle")
+
+
+@pytest.mark.parametrize("from_config", [False, True])
+def test_cli_rejects_auto_cfg_before_model_loading(from_config):
+  from cache_dit import ParallelismConfig
+  from cache_dit.cli.parallel import _validate_cfg_parallel_args
+
+  args = SimpleNamespace(auto=True, cfg_parallel_size=1 if from_config else 2)
+  config = ParallelismConfig(cfg_size=2) if from_config else None
+  with pytest.raises(ValueError, match="--auto block probing"):
+    _validate_cfg_parallel_args(args, config)
