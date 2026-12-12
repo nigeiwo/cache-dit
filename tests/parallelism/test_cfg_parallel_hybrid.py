@@ -103,6 +103,37 @@ def _exercise_weighted_cache_decisions(config, rank, world):
                               threshold=0.35,
                               parallelized=True,
                               process_group=group) is (branch == 1)
+    # The new upstream guard runs before a patchable similarity callback. A
+    # mismatch on one shard must bypass even an always-true patched callback
+    # on every rank in that branch, including threshold >= 1.
+    context.cache_config.max_warmup_steps = 0
+    prefix = "subgroup_Fn_probe"
+    manager.set_Fn_buffer(previous, prefix=prefix)
+    for threshold in (0.35, 1.0):
+      manager.mark_step_begin()
+      with patch.object(manager, "similarity", return_value=True) as callback:
+        hit = manager.can_cache(changed,
+                                threshold=threshold,
+                                prefix=prefix,
+                                parallelized=True,
+                                process_group=group)
+      assert hit is (branch == 1)
+      assert callback.call_count == int(branch == 1)
+
+    # Keep the upstream zero-reference rule for important-token selection:
+    # identical zeros are cacheable, a changed zero reference is not.
+    context.extra_cache_config.important_condition_threshold = 0.2
+    for changed_zero in (False, True):
+      manager.mark_step_begin()
+      zero = torch.zeros_like(previous)
+      probe = zero.clone()
+      if changed_zero and local_rank == 0:
+        probe.fill_(1)
+      assert manager.similarity(zero,
+                                probe,
+                                threshold=0.35,
+                                parallelized=True,
+                                process_group=group) is (not changed_zero)
   assert reductions, "test must execute real subgroup collectives"
 
 

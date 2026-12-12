@@ -584,3 +584,7 @@ Python 侧 lifecycle（同一模型、默认尺寸）：L1 `enable → disable �
 | §5 R13 建议 | “enable 时记录 adapter 弱引用” | 实际记录被装配 transformer 的强引用锚点，随 disable 清除；弱引用不采纳，因为 wrapper 闭包本就持有 adapter。 |
 | §4 R02 方案 | “wrapper 身份用 code 对象识别” | 实现为自引用标记（`_cache_dit_call_self` / `_cache_dit_deferred_self`），`functools.wraps` 拷贝属性也不会误认。 |
 | §10 第四条 | sglang 独立 `patched_similarity` 需单独同步 | 仍然成立。cache-dit 侧已覆盖的部分：`can_cache` 的前置守卫拦住其并行分支的 shape/device 漂移（记 `-2.0`），`add_residual_diff` 丢弃非有限值，统计不再被污染，不缓存的判定也一致。仍有差异：并行分支自己记录 diff 时不打 `-0.0` / `-1.0` 哨兵，零参考处直接除零，“逐比特相同的全零”被判为不相似。 |
+
+### 11.7 CFG 分支子组复核（2026-12-12）
+
+以 `d4912cab` 为上游基线合并 CFG 功能时，R07 的形状/设备前置检查、零参考规则及可替换 similarity 保护仍保留。显式提供模型并行子组时，检查结论通过 MIN 在同一 CFG 分支内同步，避免只有一个分片形状变化时各卡走不同路径。残差的求和与重要 token 统计也只在该分支内归约。`test_cfg_parallel_hybrid.py` 的真实 Gloo 四/八进程用例覆盖分片不等长、单分片形状变化、patched similarity 以及零参考；完整结果见 `bench/cfg_parallel/GPU_SMOKE_20261212.md`。这是 R07 的 CFG 组合适配，未扩大 SeaCache/SoftCache 的 CFG 支持范围。
