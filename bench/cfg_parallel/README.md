@@ -290,3 +290,7 @@ python -m pytest bench/cfg_parallel/test_bench_cfg_models.py \
   bench/cfg_parallel/test_metrics_cfg_outputs.py \
   bench/cfg_parallel/test_compare_latent_cosine.py -q
 ```
+
+## Latest upstream refresh
+
+[December 12, 2026 paired image/video smoke tests](GPU_SMOKE_20261212.md) record the refresh onto upstream `d4912cab`, four full checkpoints, seven CUDA tests, and cache-lifecycle regressions. Short smoke timings are separate from the historical full benchmark in [RESULTS.md](RESULTS.md). The report preserves both the Z-Image BF16 parity limitation and warning-capture assertions that fail identically on pristine upstream and feature code.
