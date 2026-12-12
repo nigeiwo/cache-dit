@@ -925,8 +925,8 @@ class CachedContextManager:
         base = t1.abs()
         full_diff, full_base = raw_diff.float().sum(), base.float().sum()
         if condition_thresh > 0.0:
-          condition = (raw_diff.mean(dim=-1) / base.mean(dim=-1).clamp_min(
-            torch.finfo(base.dtype).tiny)) > condition_thresh
+          condition = (raw_diff.mean(dim=-1) /
+                       base.mean(dim=-1).clamp_min(torch.finfo(base.dtype).tiny)) > condition_thresh
           selected = condition.unsqueeze(-1).expand_as(raw_diff)
           stats = torch.stack((raw_diff[selected].float().sum(), base[selected].float().sum(),
                                selected.sum().float(), full_diff, full_base))
@@ -1447,8 +1447,9 @@ class CachedContextManager:
       # Short-circuit in the original order: no previous value, then comparability, then diff.
       can_cache = prev_states_tensor is not None
       if can_cache:
-        can_cache = self._states_comparable(
-          prev_states_tensor, states_tensor, process_group=process_group if parallelized else None)
+        can_cache = self._states_comparable(prev_states_tensor,
+                                            states_tensor,
+                                            process_group=process_group if parallelized else None)
       if can_cache:
         can_cache = self.similarity(
           prev_states_tensor,
@@ -1456,7 +1457,9 @@ class CachedContextManager:
           threshold=threshold,
           parallelized=parallelized,
           prefix=prefix,
-          **({"process_group": process_group} if process_group is not None else {}),
+          **({
+            "process_group": process_group
+          } if process_group is not None else {}),
         )
     if can_cache and self.is_seacache_enabled():
       self.remove_buffer(self._seacache_current_key(prefix))

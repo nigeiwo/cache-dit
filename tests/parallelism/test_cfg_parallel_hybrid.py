@@ -129,10 +129,7 @@ def _exercise_weighted_cache_decisions(config, rank, world):
       probe = zero.clone()
       if changed_zero and local_rank == 0:
         probe.fill_(1)
-      assert manager.similarity(zero,
-                                probe,
-                                threshold=0.35,
-                                parallelized=True,
+      assert manager.similarity(zero, probe, threshold=0.35, parallelized=True,
                                 process_group=group) is (not changed_zero)
   assert reductions, "test must execute real subgroup collectives"
 
